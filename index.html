@@ -100,7 +100,7 @@ async function ask(){if(await stations())return true;return false}
 async function listen(){
   const go=async()=>{const ok=await ask();setTimeout(go,ok?6e5:3e5)};go()}
 
-/* What the hour and the weather do to light. light: strength of daylight. neon: strength of the tubes. vib: how much color survives. */
+/* What the hour and the weather do to light. light: strength of daylight. neon: strength of the neon. vib: how much color survives. */
 const LAM=[420,455,490,525,560,595,630,665];
 function air(t){const s=sun(t),w=weather(t),a=s.alt,patchy=4*w.cloud*(1-w.cloud);
   // broken cloud passes over: a slow, uneven dimming, over many minutes, that a clear or a solid sky does not have
@@ -173,14 +173,6 @@ function broken(t,as){const k=Math.floor(t/DS);let best=null;for(let i=k-2;i<=k;
     best={a,kind,x:(R()*1.5-.75)*as,y:R()*1.3-.65,ang:kind===0?(R()<.72?0:1.5708)+(R()<.2?(R()-.5)*.5:0):(R()-.5)*2.4,w:kind===0?.012+.045*R()**1.6:kind===1?.34+.3*R():.26+.2*R(),len:.35+1.5*R(),hours:(R()<.5?-1:1)*(4+8*R()),off:(R()<.5?-1:1)*(.1+.22*R())}}
   return best||{a:0,kind:0,x:9,y:9,ang:0,w:.02,len:.1,hours:0,off:0}}
 
-/* A foreign light. Most of the time there is none. When there is, chance decides its color, place, angle, reach, whether it bends,
-   and whether it shines to both sides or only one. It takes a quarter of an hour or more to come on. */
-const LS=25200;
-function foreign(t,as){const k=Math.floor(t/LS);for(let i=k-1;i<=k;i++){const R=rng(seedOf(i,9));R();if(R()>.5)continue;const t0=(i+R()*.6)*LS,len=3000+10000*R(),x=t-t0;if(x<0||x>len)continue;
-    const ez=Math.min(1800,len*.3),a=sm(0,ez,x)*(1-sm(len-ez,len,x)),n=Object.keys(NEON);
-    return{a,x:(R()*1.8-.9)*as,y:R()*1.8-.9,ang:(R()-.5)*3.14,side:R()<.4?1:0,w:.0022+.006*R()**2,len:R()<.35?4:.12+1.3*R()**1.5,bend:R()<.35?(R()-.5)*1.1:0,c:NEON[n[Math.floor(R()*n.length)]]}}
-  return{a:0,x:9,y:9,ang:0,side:0,w:.002,len:.1,bend:0,c:NEON.blue}}
-
 const $=id=>document.getElementById(id),cv=$('c');
 const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
 if(!gl||!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))){$('fail').hidden=false;$('ui').style.display='none'}
@@ -197,7 +189,7 @@ precision highp float;precision highp int;
 uniform vec2 res;uniform float lead,wide,tick,th,E,probe,touch;uniform vec2 sprd;uniform highp sampler2D pull;
 uniform vec4 Sa[2],Sb[2],Q[2];uniform vec2 at[2];   // the light now, and at the other hour: spectrum | neon, vibrancy, haze, night | where it comes from
 uniform vec4 rect,soft_,NW,lens,ph,Dp,Dq;uniform highp sampler2D s0,s1;
-uniform vec4 X0,Fl[3];uniform vec4 Ma[7],Mb[7],Na[4],Nb[4],T0,T1,U0,U1,Lp,Lq,Ka,Kb;
+uniform vec4 X0,Fl[3];uniform vec4 Ma[7],Mb[7],Na[4],Nb[4],T0,T1,U0,U1;
 in vec2 uv;out vec4 o;
 const vec4 La=vec4(420,455,490,525),Lb=vec4(560,595,630,665);
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -260,17 +252,12 @@ void main(){
   da=max(mix(vec4(m0),da,q.y*(1.-.22*E)),0.);db=max(mix(vec4(m0),db,q.y*(1.-.22*E)),0.);
   float nv=mix(1.,q.y,mix(.45,.28,q.w));float cm=dot(ca+cb,vec4(.125));ca=max(mix(vec4(cm),ca,min(nv,1.)),0.);cb=max(mix(vec4(cm),cb,min(nv,1.)),0.);
   float I=q.x*(1.+.35*pl.z)*(1.+(.55*near_-.22*touch));
-  float glow=(spill+.55*near_)*I*mix(.10,.27,q.w);                                       // after dark the tubes light the walls around them
-  // now and then, a light that does not belong to the painting: hard, even, made of nothing it is made of, and it lights what is near it
-  vec2 lq=v0-Lp.xy;{float k=cos(Lp.z),z=sin(Lp.z);lq=vec2(k*lq.x+z*lq.y,k*lq.y-z*lq.x);}
-  float ly=lq.y-Lq.w*lq.x*lq.x,ld=length(vec2(max(abs(lq.x)-Lq.z,0.),ly))-Lq.y,line_=smoothstep(1.2/res.y,-1.2/res.y,ld)*Lp.w,
-    shine=(.95*exp(-max(ld,0.)/.05)+.42*exp(-max(ld,0.)/.24))*Lp.w*(Lq.x>.5?smoothstep(-.004,.004,ly):1.)*mix(.55,1.,q.w);
-  vec4 a=(sa+ca*glow+Ka*shine)*exp(-da*1.35),b=(sb+cb*glow+Kb*shine)*exp(-db*1.35);
+  float glow=(spill+.55*near_)*I*mix(.10,.27,q.w);                                       // after dark the neon lights what is around it
+  vec4 a=(sa+ca*glow)*exp(-da*1.35),b=(sb+cb*glow)*exp(-db*1.35);
   a+=ca*glow*.10*q.w;b+=cb*glow*.10*q.w;
   a=mix(a,vec4(sm_*.62)*vec4(1.03,1.02,1.,1.),q.z*.55);b=mix(b,vec4(sm_*.62)*vec4(1.,.99,.98,.97),q.z*.55); // haze and marine layer: a grey that is itself lit
   float hide=m*mix(.80,.96,q.w);
   a=mix(a,ca*I*(.88+.34*hot)*exp(-da*.34),hide);b=mix(b,cb*I*(.88+.34*hot)*exp(-db*.34),hide); // the neon is under the film too, so it takes the same relief
-  a=mix(a,Ka*1.25+.35,line_);b=mix(b,Kb*1.25+.35,line_);
   vec3 X=vec3(0),W=vec3(0);for(int i=0;i<4;i++){vec3 s=xyz(La[i]),w=xyz(Lb[i]);X+=s*a[i]+w*b[i];W+=s+w;}X/=W;
   vec3 c=mat3(3.0100,-.9500,.0529,-1.4629,1.8500,-.1960,-.5471,.1000,1.1431)*X;
   if(wide>.5)c=mat3(.8225,.0332,.0171,.1774,.9669,.0724,0.,0.,.9108)*c;
@@ -344,7 +331,7 @@ const target=(f,w,h,lv=1)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE
 const buf=[target(gl.RGBA16F,240,150),target(gl.RGBA16F,240,150)],PW=48,PH=30,eye=target(gl.RGBA16F,PW,PH),ep=new Float32Array(PW*PH*4),lv=new Float32Array(PW*PH);let cur=0;
 
 const HOT=.23; // share of the surface that is neon, day and night. Only its strength follows the hour.
-const st=window.overspray={off:0,goal:0,held:0,hx:0,hy:0,vx:0,vy:0,lx:0,ly:0,touch:0,press:0,tx:0,ty:0,frozen:null,th:[.3,.1,.1],day:0,wx,weather,air,sun,compose,broken,foreign};
+const st=window.overspray={off:0,goal:0,held:0,hx:0,hy:0,vx:0,vy:0,lx:0,ly:0,touch:0,press:0,tx:0,ty:0,frozen:null,th:[.3,.1,.1],day:0,wx,weather,air,sun,compose,broken};
 let W=0,H=0,scale=1,n=0;
 function size(){const cw=Math.max(1,cv.clientWidth),ch=Math.max(1,cv.clientHeight);let k=Math.min(devicePixelRatio||1,2)*scale;k=Math.min(k,Math.sqrt(4.2e6/(cw*ch)));const w=Math.max(2,Math.round(cw*k)),h=Math.max(2,Math.round(ch*k));if(w!==W||h!==H){W=cv.width=w;H=cv.height=h}}
 // the light enters from where the sun is: east on one side, west on the other, high at noon
@@ -372,7 +359,6 @@ function draw(T,dt){
   const fogs=.10*A.fog+.03*A.cloud**2;gl.uniform4f(u.soft_,...o.soft.map(x=>x+fogs*(x<.03?.35:1)));
   gl.uniform4f(u.NW,...o.NW);gl.uniform4f(u.lens,...o.lens);gl.uniform4f(u.ph,o.lens[2]+f(181,0),o.lens[3]-f(139,0),f(223,1),f(263,2));
   o.wash.forEach((w,i)=>{gl.uniform4f(u['T'+i],w.ph[0]+f(151+i*40,1),w.ph[1]-f(199,i),w.ph[2]+f(241,2),w.ph[3]-f(283,i));gl.uniform4f(u['U'+i],w.how[0]+.32*A.wet,w.how[1]*(1+.35*A.wet),w.how[2],w.how[3]*(1+.6*A.wet))});
-  {const l=foreign(T,as);st.last.l=l;gl.uniform4f(u.Lp,l.x,l.y,l.ang,l.a);gl.uniform4f(u.Lq,l.side,l.w,l.len,l.bend);gl.uniform4f(u.Ka,...l.c.slice(0,4));gl.uniform4f(u.Kb,...l.c.slice(4))}
   gl.uniform4f(u.Dp,B.x,B.y,B.ang,B.a);gl.uniform4f(u.Dq,B.kind,B.kind===0?B.off*.8*B.a:B.off,B.w,B.len);
   o.media.forEach((m,i)=>{gl.uniform4f(u[i?`Ma[${i}]`:'Ma']??gl.getUniformLocation(main.p,`Ma[${i}]`),...m.slice(0,4));gl.uniform4f(gl.getUniformLocation(main.p,`Mb[${i}]`),...m.slice(4))});
   o.neon.forEach((m,i)=>{gl.uniform4f(gl.getUniformLocation(main.p,`Na[${i}]`),...m.slice(0,4));gl.uniform4f(gl.getUniformLocation(main.p,`Nb[${i}]`),...m.slice(4))});
