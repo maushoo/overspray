@@ -12,18 +12,26 @@
 html,body{height:100%;margin:0;overflow:hidden;background:#0c080c}
 body{color-scheme:light;color:#1d1220;font:400 16px/1.4 "Instrument Sans",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;outline:none}
-/* One word at the edge. Everything else is behind it, and the word itself fades when nobody is there. */
+/* One icon at the edge. Everything else is behind it, and the icon itself fades when nobody is there. */
 .ui{position:fixed;left:16px;bottom:16px;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:6px;max-width:min(340px,calc(100% - 32px));max-height:calc(100% - 32px);transition:opacity .15s;pointer-events:none}
 .ui.off,.ui.idle{opacity:0;transition-duration:.8s}
-#menu,#panel{background:#f6f0ee;border-radius:3px;pointer-events:auto}
-#panel{min-height:0;overflow:auto;padding:10px 14px 4px}
+#menu,#panel{pointer-events:auto}
+#panel{background:#f6f0ee;border-radius:3px;min-height:0;overflow:auto;padding:10px 14px 4px}
 #panel[hidden]{display:none}
 #panel p{margin:0 0 8px}
 #now{font-weight:500;font-variant-numeric:tabular-nums}
 button{font:inherit;font-weight:500;color:inherit;background:none;border:0;min-height:44px;padding:0;cursor:pointer;text-align:left;text-underline-offset:5px}
 #panel button{margin-right:22px}
 #panel button[hidden]{display:none}
-#menu{flex:none;padding:0 14px}
+/* light lines with a dark edge, so they hold on a pale passage and on a dark one */
+#menu{flex:none;width:44px;height:44px;margin:0 0 -8px -8px;padding:8px}
+#menu svg{display:block;width:28px;height:28px;fill:none;stroke-linecap:round}
+#menu .edge{stroke:#160d18;stroke-width:4.6}
+#menu .line{stroke:#fbf7f4;stroke-width:2.4}
+#menu .x,#menu[aria-expanded=true] .bars{display:none}
+#menu[aria-expanded=true] .x{display:inline}
+#menu:hover .line{stroke-width:3.2}
+#menu:focus-visible{outline:2px solid #fbf7f4;outline-offset:0;box-shadow:0 0 0 4px #160d18;border-radius:3px}
 .off #menu,.off #panel,.idle #menu{pointer-events:none}
 button:hover{text-decoration:underline}
 button:focus-visible,canvas:focus-visible{outline:2px solid #d4356f;outline-offset:-3px}
@@ -36,7 +44,7 @@ button:focus-visible,canvas:focus-visible{outline:2px solid #d4356f;outline-offs
 <body>
 <canvas id="c" tabindex="0" aria-label="Abstract painting of light that follows the day in Los Angeles. Move the pointer to shift the light, drag to pull the color, scroll or use the up and down arrow keys to look into other hours."></canvas>
 <div class="ui" id="ui">
-  <button id="menu" aria-expanded="false" aria-controls="panel">Menu</button>
+  <button id="menu" aria-expanded="false" aria-controls="panel" aria-label="Menu" title="Menu"><svg viewBox="0 0 28 28" aria-hidden="true"><g class="bars"><path class="edge" d="M4 6.5h20M4 14h20M4 21.5h20"/><path class="line" d="M4 6.5h20M4 14h20M4 21.5h20"/></g><g class="x"><path class="edge" d="M6 6l16 16M22 6L6 22"/><path class="line" d="M6 6l16 16M22 6L6 22"/></g></svg></button>
   <div id="panel" role="group" aria-label="Menu" hidden>
     <p id="now"></p>
     <p id="hint">Move for light. Press or drag for color. Scroll through the hours.</p>
@@ -383,9 +391,9 @@ function heal(dt){const s=buf[cur],d=buf[cur^=1],u=pul.u;gl.useProgram(pul.p);gl
 let prev=0,last=-1e9,scrolled=-1e9,grab=null,cost=0,lateFor=0,told='';
 const DAY=86400,WHOLE=240; // the whole day takes 4 minutes when watched
 const ui=$('ui'),panel=$('panel'),menu=$('menu'),mark=v=>$('day').textContent=v?'Return to now':'Watch the whole day';
-// left alone, an open menu closes and the word fades; any key, touch or movement brings it back
+// left alone, an open menu closes and the icon fades; any key, touch or movement brings it back
 let tm;const rest=()=>{if(panel.querySelector(':focus-visible')){tm=setTimeout(rest,5000);return}open_(false);ui.classList.add('idle')},wake=()=>{ui.classList.remove('idle');clearTimeout(tm);tm=setTimeout(rest,panel.hidden?5000:20000)};
-const open_=v=>{if(v===!panel.hidden)return;const inside=panel.contains(document.activeElement);panel.hidden=!v;menu.textContent=v?'Close':'Menu';menu.setAttribute('aria-expanded',v);if(!v&&inside)menu.focus({preventScroll:true})};
+const open_=v=>{if(v===!panel.hidden)return;const inside=panel.contains(document.activeElement);panel.hidden=!v;menu.setAttribute('aria-expanded',v);if(!v&&inside)menu.focus({preventScroll:true})};
 const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'});
 function say(T){const w=weather(T),sky=w.rain>.15?'rain':w.vis<3?'fog':w.cloud>.8?'overcast':w.cloud>.35?'broken cloud':'clear',s=`${clock.format(T*1000)} in Los Angeles, ${sky}${!w.live?' (typical weather, not live)':T<=wx.at+5400?T>wx.at-3600?`, measured ${clock.format(wx.at*1000)} (${wx.src})`:', as recorded':`, forecast made ${clock.format(wx.at*1000)} (${wx.src})`}`;if(s!==told)$('now').textContent=told=s}
 function frame(ms){requestAnimationFrame(frame);if(document.hidden)return;const t=ms/1000;if(!prev||st.frozen)prev=t-1;
